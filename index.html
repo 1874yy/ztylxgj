@@ -1309,9 +1309,101 @@
       .preset-trigger { font-size: 16px; }
     }
 
+  /* 通行证密码遮罩 */
+  body.locked .app, body.locked .toast { visibility: hidden; }
+  .gate { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: linear-gradient(145deg, #f4f7fc 0%, #e9eef5 100%); }
+  .gate-card { width: 100%; max-width: 380px; background: rgba(255,255,255,.66); border: 1px solid rgba(255,255,255,.9); border-radius: 1.5rem; padding: 2rem 1.8rem 1.7rem; box-shadow: 0 30px 60px -20px rgba(15,23,42,.25), inset 0 1px 2px rgba(255,255,255,.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); text-align: center; }
+  .gate-mark { width: 52px; height: 52px; margin: 0 auto 1rem; border-radius: 16px; background: #1e293b; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; }
+  .gate-card h2 { font-size: 1.05rem; font-weight: 650; color: #1e293b; margin: 0 0 .35rem; letter-spacing: .02em; }
+  .gate-card p { margin: 0 0 1.3rem; color: #64748b; font-size: .82rem; }
+  .gate-form { display: flex; flex-direction: column; gap: .7rem; }
+  .gate-input { width: 100%; padding: .75rem 1rem; border-radius: .9rem; border: 1px solid #d5dceb; background: rgba(255,255,255,.85); font-size: .95rem; color: #1e293b; outline: none; transition: border-color .2s, box-shadow .2s; }
+  .gate-input:focus { border-color: #64748b; box-shadow: 0 0 0 3px rgba(100,116,139,.15); }
+  .gate-btn { padding: .78rem 1rem; border-radius: .9rem; border: none; background: #1e293b; color: #fff; font-size: .92rem; font-weight: 600; cursor: pointer; transition: background .2s, transform .15s; }
+  .gate-btn:hover { background: #334155; }
+  .gate-btn:active { transform: scale(.985); }
+  .gate-err { min-height: 1.1em; font-size: .78rem; color: #dc2626; }
+  .gate-card .gate-contact { margin: 1rem 0 0; padding-top: .9rem; border-top: 1px dashed #dbe2ee; color: #2563eb; font-size: .82rem; line-height: 1.75; }
+  .gate-card .gate-contact a { color: #2563eb; text-decoration: none; font-weight: 500; }
+  .gate-card .gate-contact a:hover { text-decoration: underline; }
+  .gate-card .gate-migrate { margin-top: 1rem; padding: .85rem .9rem .9rem; border-radius: .9rem; background: rgba(30,41,59,.045); display: flex; flex-direction: column; align-items: center; gap: .55rem; }
+  .gate-card .gate-migrate-text { font-size: .78rem; color: #64748b; line-height: 1.6; }
+  .gate-card .gate-migrate-text strong { color: #1e293b; font-weight: 650; letter-spacing: .04em; }
+  .gate-card .gate-migrate-btn { display: inline-flex; align-items: center; gap: .3rem; padding: .42rem 1.1rem; border-radius: 999px; background: #1e293b; color: #fff; text-decoration: none; font-size: .8rem; font-weight: 600; letter-spacing: .02em; transition: background .2s, transform .15s; }
+  .gate-card .gate-migrate-btn:hover { background: #334155; transform: translateY(-1px); }
+  .gate-shake { animation: gateShake .35s ease; }
+  @keyframes gateShake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
   </style>
 </head>
-<body>
+<body class="locked">
+  <div class="gate" id="passGate" role="dialog" aria-modal="true" aria-label="通行证">
+    <div class="gate-card" id="gateCard">
+      <div class="gate-mark">字</div>
+      <h2>观月抱云の字体预览工具</h2>
+      <p>本站需要通行证密码，请输入后进入</p>
+      <form class="gate-form" id="gateForm" autocomplete="off">
+        <input class="gate-input" id="gateInput" type="password" placeholder="请输入通行证密码" aria-label="通行证密码">
+        <button class="gate-btn" type="submit">进入</button>
+        <div class="gate-err" id="gateErr"></div>
+      </form>
+      <p class="gate-contact"><a href="https://xhslink.com/o/7yRyFiRVUE9" target="_blank" rel="noopener">没有密钥？联系我获取密钥。</a></p>
+      <div class="gate-migrate">
+        <div class="gate-migrate-text"><strong>仓库搬迁</strong>　点击按钮进入导航主站</div>
+        <a class="gate-migrate-btn" href="https://www.moonferry.top/">进入导航主站 →</a>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function() {
+      var KEY = 'fontPreviewPassOK';
+      var HASH = '71736eea417942057b1c042145f05c68a68b34fd6918d455ca2be54827645cbf';
+      var gate = document.getElementById('passGate');
+      var card = document.getElementById('gateCard');
+      var form = document.getElementById('gateForm');
+      var input = document.getElementById('gateInput');
+      var err = document.getElementById('gateErr');
+
+      function unlock() {
+        document.body.classList.remove('locked');
+        if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
+      }
+      try {
+        if (localStorage.getItem(KEY) === '1') { unlock(); return; }
+      } catch (e) {}
+      input.focus();
+
+      function sha256(str) {
+        var buf = new TextEncoder().encode(str);
+        return crypto.subtle.digest('SHA-256', buf).then(function(d) {
+          return Array.prototype.map.call(new Uint8Array(d), function(b) {
+            return b.toString(16).padStart(2, '0');
+          }).join('');
+        });
+      }
+
+      form.addEventListener('submit', function(ev) {
+        ev.preventDefault();
+        var val = input.value;
+        err.textContent = '';
+        if (!val) { err.textContent = '请输入密码'; return; }
+        sha256(val).then(function(h) {
+          if (h === HASH) {
+            try { localStorage.setItem(KEY, '1'); } catch (e) {}
+            unlock();
+          } else {
+            err.textContent = '密码不对，再试一次';
+            input.value = '';
+            input.focus();
+            card.classList.remove('gate-shake');
+            void card.offsetWidth;
+            card.classList.add('gate-shake');
+          }
+        }).catch(function() {
+          err.textContent = '当前环境不支持校验，请用 https 访问';
+        });
+      });
+    })();
+  </script>
   <div class="toast" id="toast">✅ 操作成功</div>
 
   <div class="app">
@@ -1333,7 +1425,7 @@
         <div class="social-links">
           <button class="social-btn" data-url="https://xhslink.cn/o/4vKg7Z4neNC" data-name="小红书">小红书</button>
           <button class="social-btn" data-url="https://qun.qq.com/universal-share/share?ac=1&authKey=btae6E%2BeMJOtw78ee55%2BM9eMXE9OnvBw7YEXuIqbw4bYi63rCFBDBKdEJ%2B%2B6r1tZ&busi_data=eyJncm91cENvZGUiOiI4NzYwNTMwMzQiLCJ0b2tlbiI6IlJ0UGFnWDJORjhmalh4OG8xTS9EUjZnVzlkcTV0L3RzVmVwYjVrblFBOXkza01uTnFMVytONUtQSHZTc2JjN0MiLCJ1aW4iOiI0ODExNDQ5MSJ9&data=cJyEVKBAzokUS-90BsYpF8-EPBZcFWfA2RtKvHU4BKZ40pmRN2MYfmruS6ES2nXMvOPhVdo-1H0M-cHPA8r94g&svctype=4&tempid=h5_group_info" data-name="QQ群">QQ群</button>
-          <button class="social-btn" data-url="https://c0ks-10f3p663a3.maozi.io/" data-name="从0开始">从0开始</button>
+          <button class="social-btn" data-url="/c0ks/" data-name="从0开始">从0开始</button>
         </div>
       </div>
     </header>
